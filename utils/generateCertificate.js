@@ -53,93 +53,12 @@ const generatePDF = (exam_name, score, user_id) => { //n
 
 
 
-//third design of certifcate
-// ================= BORDER =================
-      /*doc
-        .rect(20, 20, doc.page.width - 40, doc.page.height - 40)
-        .lineWidth(3)
-        .stroke("#8B6B3E"); // golden border
-
-      // ================= TITLE =================
-      doc
-        .fontSize(40)
-        .fillColor("#3B2F2F")
-        .text("CERTIFICATE OF COMPLETION", {
-          align: "center",
-          underline: true,
-        });
-
-      doc.moveDown(1.5);
-     
-       // ================= SUB TITLE =================
-      doc
-        .fontSize(18)
-        .fillColor("#000")
-        .text("This is proudly presented to", { align: "center" });
-
-      doc.moveDown();
-
-      // ================= NAME =================
-      doc
-        .fontSize(30)
-        .fillColor("#1C3D5A")
-        .text(`Student ID: ${user_id}`, {
-          align: "center",
-        });
-
-      doc.moveDown();
-      // ================= COURSE =================
-      doc
-        .fontSize(22)
-        .fillColor("#000")
-        .text(
-          `For successfully completing the examination`,
-          { align: "center" }
-        );
-
-      doc.moveDown(0.5);
-
-      doc
-        .fontSize(18)
-        .fillColor("#3B2F2F")
-        .text(`${exam_name}`, { align: "center" });
-
-      doc.moveDown(1);
-      // ================= MARKS =================
-      doc
-        .fontSize(18)
-        .fillColor("#000")
-        .text(`Marks Obtained: ${numericScore}`, {
-          align: "center",
-        });
-
-      doc.moveDown(3);
-
-      // ================= FOOTER =================
-      const date = new Date().toLocaleDateString();
-
-      doc.fontSize(14).text(`Date: ${date}`, 80, 650);
-
-      doc
-        .fontSize(12)
-        .text("Authorized Signature", 400, 650);
-        // ================= SEAL CIRCLE =================
-      doc
-        .circle(100, 600, 35)
-        .lineWidth(2)
-        .stroke("#C9A227");
-
-      doc
-        .fontSize(10)
-        .fillColor("#C9A227")
-        .text("OFFICIAL", 75, 595);*/
-      // BACKGROUND
-      // ======================
-      doc.rect(0, 0, doc.page.width, doc.page.height).fill("#f7f2e8");
-      doc.fillColor("#000");
 
       
-      // BORDER
+
+      
+      
+    // BORDER  main
       
       doc
         .lineWidth(3)
