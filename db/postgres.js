@@ -1,26 +1,14 @@
-import pkg from "pg";
-const { Pool } = pkg;
-
+const { Pool } = require("pg");
+const dotenv = require("dotenv");
+dotenv.config();
 const pool = new Pool({
-  connectionString: process.env.DATABASE_URL,
-  ssl: {
-    rejectUnauthorized: false,
-  },
-});
-
-export default pool;
-
-
-{/*}import pkg from "pg";
-const { Pool } = pkg;
-
-const pool = new Pool({
-  host: process.env.DB_HOST,
-  port: process.env.DB_PORT,
-  database: process.env.DB_NAME,
   user: process.env.DB_USER,
+  host: process.env.DB_HOST,
+  database: process.env.DB_NAME,
   password: process.env.DB_PASSWORD,
+  port: process.env.DB_PORT,
 });
 
-export default pool;
-*/}
+
+
+module.exports = pool;

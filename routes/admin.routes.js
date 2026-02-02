@@ -27,7 +27,7 @@ router.get(
 
 router.get(
   "/students",
-  firebaseAuth,
+  firebaseAuth, 
   attachUser,
   roleGuard("admin"),
   getAllStudents
