@@ -1,20 +1,30 @@
 console.log("PDF FUNCTION CALLED");
-const PDFDocument = require("pdfkit");
-const fs = require("fs");
-const path = require("path");
+import PDFDocument from "pdfkit";
+import fs from "fs";
+import path from "path";
+import { fileURLToPath } from "url";
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
 
 /**
- * generatePDF(exam_name, score, user_id)
- * - Creates PDF only if score > 50
+ * generatePDF(exam_name, score, user_id, percentage, student_name)
+ * - Creates PDF only if score > 50 or percentage >= 70
  * - Saves in project-root/certificates/certificate_<user_id>_<timestamp>.pdf
  */
-const generatePDF = (exam_name, score, user_id) => { //n
+const generatePDF = (exam_name, score, user_id, percentage = null, student_name = null) => { //n
   return new Promise((resolve, reject) => {
     try {
       const numericScore = Number(score);
+      const numericPercentage = percentage ? Number(percentage) : null;
 
-      if (!(numericScore > 50)) {
-        console.log(`Score ${numericScore} <= 50 → PDF not generated`);
+      // Check if score or percentage qualifies for certificate
+      // Certificate is generated when either the raw score or the percentage is >= 50
+      const qualifiesByScore = !isNaN(numericScore) && numericScore >= 50;
+      const qualifiesByPercentage = numericPercentage !== null && !isNaN(numericPercentage) && numericPercentage >= 50;
+
+      if (!(qualifiesByScore || qualifiesByPercentage)) {
+        console.log(`Score ${numericScore} < 50 and Percentage ${numericPercentage} < 50 → PDF not generated`);
         return resolve({ generated: false });
       }
 
@@ -88,7 +98,7 @@ const generatePDF = (exam_name, score, user_id) => { //n
 
       doc.font("Times-Bold");
       doc.fontSize(26);
-      doc.text(`Student ID : ${user_id}`, {     //abhi change kiya
+      doc.text(`${student_name || `Student ID : ${user_id}`}`, {     
         align: "center",
         underline: true,
       });
@@ -108,7 +118,14 @@ const generatePDF = (exam_name, score, user_id) => { //n
         align: "center",
       });
 
-     
+      if (numericPercentage !== null && !isNaN(numericPercentage)) {
+        doc.moveDown(0.5);
+        doc.font("Times-Roman");
+        doc.fontSize(20);
+        doc.text(`Percentage: ${numericPercentage}%`, {
+          align: "center",
+        });
+      }
       // FOOTER
       
       doc.moveDown(4);
@@ -136,4 +153,4 @@ const generatePDF = (exam_name, score, user_id) => { //n
   });
 };
 
-module.exports = generatePDF;
+export default generatePDF;

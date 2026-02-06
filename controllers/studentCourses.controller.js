@@ -131,3 +131,30 @@ export const getMyCourses = async (req, res) => {
 
   res.json(rows);
 };
+
+export const getRecommendedCourses = async (req, res) => {
+  try {
+    const studentId = req.user.id;
+
+    // Get free courses that the student is not yet enrolled in
+    const { rows } = await pool.query(
+      `
+      SELECT c.courses_id, c.title, c.description, c.category, c.created_at, c.price_type
+      FROM courses c
+      WHERE c.price_type = 'free' 
+        AND c.status = 'approved'
+        AND c.courses_id NOT IN (
+          SELECT course_id FROM student_courses WHERE student_id = $1
+        )
+      ORDER BY c.created_at DESC
+      LIMIT 20
+      `,
+      [studentId]
+    );
+
+    res.json(rows);
+  } catch (error) {
+    console.error("getRecommendedCourses error:", error);
+    res.status(500).json({ message: "Failed to fetch recommendations" });
+  }
+};

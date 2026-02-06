@@ -6,6 +6,8 @@ import roleGuard from "../middlewares/roleGuard.js";
 import { addMcqQuestion } from "../controllers/exams/examQuestion.controller.js";
 import { addCodingQuestion } from "../controllers/exams/examcoding.controller.js";
 import { submitExam } from "../controllers/exams/examSubmission.controller.js";
+//import { submitExamResult } from "../controllers/exams/exam.controller.js";
+
 
 import {
   getExamSubmissions,
@@ -24,6 +26,7 @@ import {
   createExam,
   getInstructorExams,
   getAllExamsForStudents
+  
 } from "../controllers/exams/exam.controller.js";
 
 import { addDescriptiveQuestion } from "../controllers/exams/examdescriptive.controller.js";
@@ -63,6 +66,16 @@ router.post(
   roleGuard("student", "learner"),
   submitExam
 );
+import { submitExamResult } from "../controllers/exams/exam.controller.js";
+
+router.post(
+  "/:examId/result",
+  firebaseAuth,
+  attachUser,
+  roleGuard("student", "learner"),
+  submitExamResult
+);
+
 
 /* ========== INSTRUCTOR: EVALUATION ========== */
 router.get(

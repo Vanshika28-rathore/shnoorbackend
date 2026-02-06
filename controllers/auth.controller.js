@@ -109,9 +109,9 @@ export const login = async (req, res) => {
 };
 
 
-/* =========================
+/* 
    LOGOUT CONTROLLER
-========================= */
+*/
 export const logout = async (req, res) => {
   // Firebase logout is handled on frontend
   res.status(200).json({
@@ -133,3 +133,5 @@ export const getMe = async (req, res) => {
     res.status(500).json({ message: "Failed to fetch user" });
   }
 };
+
+export default { register, login, logout, getMe };

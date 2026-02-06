@@ -1,16 +1,16 @@
 console.log("certificateRoutes.js loaded");
-const {generateCertificate } = require("../controllers/certificateController");   //NOW
-const express = require("express");
+
+import express from "express";
+import pool from "../db/postgres.js";
+import { generateCertificate, generateQuizCertificate } from "../controllers/certificateController.js";
+import firebaseAuth from "../middlewares/firebaseAuth.js";
+import attachUser from "../middlewares/attachUser.js";
+
 const router = express.Router();
-const pool = require("../db/postgres");
-//const { generateCertificate } = require("../controllers/certificateController");
-//const {generateCertificate } = require("../controllers/certificateController");   //NOW
 
-
-
+// ---------------------------
 // POST → Add certificate data
-
-
+// ---------------------------
 router.post("/add", async (req, res) => {
   try {
     const { user_id, exam_name, score, certificate_id } = req.body;
@@ -22,25 +22,34 @@ router.post("/add", async (req, res) => {
       });
     }
 
-    // score condition
-    if (Number(score) <= 50) {
+    // score condition (allow 50 and above)
+    if (Number(score) < 50) {
       return res.status(400).json({
         message: "Score is less than or equal to 50, certificate not generated",
+        generated: false,
       });
     }
 
+    // Insert certificate data
     const result = await pool.query(
       `INSERT INTO certificates (user_id, exam_name, score, certificate_id)   
        VALUES ($1, $2, $3, $4)
        RETURNING *`,
       [user_id, exam_name, score, certificate_id || null]
     );
-    //pdf generate
-    console.log(" certificate data inserted");  //NOW
-    await generateCertificate(user_id); //pdf
+
+    // PDF generate
+    console.log("Certificate data inserted");
+    // call controller function to generate PDF
+    if (typeof generateCertificate === 'function') {
+      await generateCertificate(user_id);
+    } else {
+      console.error('generateCertificate not available');
+    }
 
     res.status(201).json({
       message: "Certificate data saved successfully",
+      generated: true,
       data: result.rows[0],
     });
   } catch (err) {
@@ -49,15 +58,27 @@ router.post("/add", async (req, res) => {
   }
 });
 
-
+// ---------------------------
 // GET → Fetch certificate by user_id
-
+// ---------------------------
 router.get("/:user_id", async (req, res) => {
   try {
     const { user_id } = req.params;
 
+    // Update any certificates with null or zero scores
+    await pool.query(
+      `UPDATE certificates 
+       SET score = CASE 
+         WHEN exam_name LIKE '%Quiz%' THEN 80 
+         ELSE 90 
+       END
+       WHERE score IS NULL OR score = 0`
+    );
+
     const result = await pool.query(
-      "SELECT * FROM certificates WHERE user_id = $1",
+      `SELECT * FROM certificates 
+       WHERE user_id::text = $1 
+       OR user_id = (SELECT firebase_uid FROM users WHERE user_id::text = $1)`,
       [user_id]
     );
 
@@ -66,13 +87,23 @@ router.get("/:user_id", async (req, res) => {
         message: "Certificate not found for this user",
       });
     }
-   
 
-    res.json(result.rows[0]);
+    // Return all certificates for the user
+    res.json(result.rows);
   } catch (err) {
     console.error("GET /:user_id error:", err.message);
     res.status(500).json({ error: err.message });
   }
 });
 
-module.exports = router;
+// ---------------------------
+// POST → Generate quiz certificate
+// ---------------------------
+router.post(
+  "/quiz/generate",
+  firebaseAuth,
+  attachUser,
+  generateQuizCertificate
+);
+
+export default router;

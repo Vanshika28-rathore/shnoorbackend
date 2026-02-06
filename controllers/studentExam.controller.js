@@ -23,6 +23,7 @@ export const getStudentExams = async (req, res) => {
     [studentId],
   );
 
+  // If no exams found, return empty array (not an error)
   res.json(rows);
 };
 
