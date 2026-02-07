@@ -39,8 +39,8 @@ const generatePDF = (exam_name, score, user_id, percentage = null, student_name 
 
       const doc = new PDFDocument({ size: "A4", margins: { top: 72, bottom: 72, left: 72, right: 72 } });
 
-      const stream = fs.createWriteStream(filePath);
-      doc.pipe(stream);
+      //const stream = fs.createWriteStream(filePath);  nnnnn 
+      //doc.pipe(stream);
 
       // PDF content
       /*doc.fontSize(28).text("Certificate of Completion", { align: "center" });
