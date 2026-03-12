@@ -10,20 +10,17 @@ export const getStudentExams = async (req, res) => {
       e.title,
       e.duration,
       e.pass_percentage,
-      c.title AS course_title,
+      '' AS course_title,
       er.exam_id IS NOT NULL AS attempted
     FROM exams e
-    JOIN courses c ON c.courses_id = e.course_id
-    JOIN student_courses sc ON sc.course_id = c.courses_id
     LEFT JOIN exam_results er
       ON er.exam_id = e.exam_id AND er.student_id = $1
-    WHERE sc.student_id = $1
+    WHERE e.status = 'approved'
     ORDER BY e.created_at DESC
     `,
     [studentId],
   );
 
-  // If no exams found, return empty array (not an error)
   res.json(rows);
 };
 
@@ -56,23 +53,9 @@ export const getExamForAttempt = async (req, res) => {
     const exam = examRes.rows[0];
 
     /* =========================
-       2️⃣ ENROLLMENT CHECK
-       (ONLY IF COURSE-LINKED)
+       2️⃣ ENROLLMENT CHECK (SKIPPED - COURSES MISSING)
     ========================= */
-    if (exam.course_id) {
-      const enrolled = await pool.query(
-        `
-        SELECT 1
-        FROM student_courses
-        WHERE student_id = $1 AND course_id = $2
-        `,
-        [studentId, exam.course_id],
-      );
-
-      if (enrolled.rowCount === 0) {
-        return res.status(403).json({ message: "Not enrolled" });
-      }
-    }
+    // Skipping course enrollment check as courses table is missing
 
     /* =========================
        3️⃣ FETCH QUESTIONS
@@ -127,13 +110,10 @@ export const submitExam = async (req, res) => {
     const studentId = req.user.id;
     const { answers } = req.body;
 
-    /* =========================
-       1️⃣ PREVENT RE-ATTEMPT
-    ========================= */
     const attempted = await pool.query(
       `
       SELECT 1
-      FROM exam_submissions
+      FROM exam_results
       WHERE exam_id = $1 AND student_id = $2
       `,
       [examId, studentId]
@@ -146,24 +126,19 @@ export const submitExam = async (req, res) => {
     }
 
     /* =========================
-       2️⃣ SAVE RAW SUBMISSION
-       (NO EVALUATION HERE)
+       2️⃣ SAVE SUBMISSION
     ========================= */
     await pool.query(
       `
       INSERT INTO exam_submissions
-        (exam_id, student_id, answers, status, submitted_at)
-      VALUES ($1, $2, $3, 'SUBMITTED', NOW())
+        (exam_id, student_id, answers, submitted_at)
+      VALUES ($1, $2, $3, NOW())
       `,
       [examId, studentId, answers]
     );
 
-    /* =========================
-       3️⃣ RESPONSE
-    ========================= */
     return res.status(200).json({
       message: "Exam submitted successfully",
-      status: "SUBMITTED",
     });
 
   } catch (err) {
@@ -175,94 +150,73 @@ export const submitExam = async (req, res) => {
 };
 
 
-{/*export const submitExam = async (req, res) => {
+
+// End of submitExam
+
+export const logViolation = async (req, res) => {
   try {
     const { examId } = req.params;
     const studentId = req.user.id;
-    const { answers } = req.body;
+    const { type, details } = req.body;
 
-    // 1️⃣ Prevent re-attempt
-    const attempted = await pool.query(
-      `
-      SELECT 1
-      FROM exam_results
-      WHERE exam_id = $1 AND student_id = $2
-      `,
-      [examId, studentId],
-    );
+    // VERY VISIBLE LOG FOR DEBUGGING
+    console.log("\n**************************************************");
+    console.log(`🚀 [VIOLATION RECEIVED]`);
+    console.log(`📅 Time: ${new Date().toLocaleString()}`);
+    console.log(`👤 Student ID: ${studentId}`);
+    console.log(`📝 Exam ID: ${examId}`);
+    console.log(`⚠️ Type: ${type}`);
+    console.log("**************************************************\n");
 
-    if (attempted.rowCount > 0) {
-      return res.status(400).json({
-        message: "Exam already submitted",
-      });
-    }
+    // Save to PostgreSQL for permanent auditing
+    const queryText = "INSERT INTO exam_violations (exam_id, student_id, violation_type, details) VALUES ($1, $2, $3, $4)";
+    const values = [String(examId), studentId, type, JSON.stringify(details)];
 
-    // 2️⃣ Fetch correct answers
-    const questions = await pool.query(
-      `
-  SELECT
-    q.question_id,
-    q.question_type,
-    q.marks,
-    o.option_text AS correct_answer
-  FROM exam_questions q
-  LEFT JOIN exam_mcq_options o
-    ON o.question_id = q.question_id
-   AND o.is_correct = true
-  WHERE q.exam_id = $1
-  `,
-      [examId],
-    );
+    await pool.query(queryText, values);
 
-    let score = 0;
-    let total = 0;
+    console.log("✅ [DATABASE] Violation saved successfully.");
 
-    questions.rows.forEach((q) => {
-      total += q.marks || 0;
-
-      if (q.type === "mcq" && answers[q.question_id] === q.correct_answer) {
-        score += q.marks;
-      }
-    });
-
-    const percentage = total === 0 ? 0 : Math.round((score / total) * 100);
-
-    // 3️⃣ Save raw submission (audit trail)
-    await pool.query(
-      `
-      INSERT INTO exam_submissions (exam_id, student_id, answers)
-      VALUES ($1, $2, $3)
-      `,
-      [examId, studentId, answers],
-    );
-
-    // 4️⃣ Save final result
-    await pool.query(
-      `
-      INSERT INTO exam_results (exam_id, student_id, score, percentage)
-      VALUES ($1, $2, $3, $4)
-      `,
-      [examId, studentId, score, percentage],
-    );
-
-    // 5️⃣ Award XP (backend-side)
-    await pool.query(
-      `
-      UPDATE users
-      SET xp = COALESCE(xp, 0) + 50
-      WHERE user_id = $1
-      `,
-      [studentId],
-    );
-
-    return res.json({
-      percentage,
-      passed: percentage >= 60,
-    });
+    res.json({ success: true });
   } catch (err) {
-    console.error("submitExam error:", err);
-    return res.status(500).json({
-      message: "Failed to submit exam",
-    });
+    console.error("❌ [VIOLATION ERROR]:", err.message);
+    res.status(500).json({ message: "Internal server error" });
   }
-};*/}
+};
+
+export const savePracticeResult = async (req, res) => {
+  try {
+    const studentId = req.user.id;
+    const { exam_name, percentage, obtained_marks, total_marks } = req.body;
+
+    console.log(`\n--- [PRACTICE RESULT] Saving for Student: ${studentId} ---`);
+
+    await pool.query(
+      `
+      INSERT INTO exam_results
+        (exam_id, student_id, total_marks, obtained_marks, percentage, passed)
+      VALUES ($1, $2, $3, $4, $5, $6)
+      ON CONFLICT (exam_id, student_id)
+      DO UPDATE SET
+        total_marks = EXCLUDED.total_marks,
+        obtained_marks = EXCLUDED.obtained_marks,
+        percentage = EXCLUDED.percentage,
+        passed = EXCLUDED.passed,
+        evaluated_at = NOW()
+      `,
+      [
+        'practice-quiz',
+        studentId,
+        total_marks || 100, // Default to 100 if not provided
+        obtained_marks || percentage,
+        percentage,
+        percentage >= 50
+      ]
+    );
+
+    console.log("✅ [DATABASE] Practice result saved successfully.");
+    res.json({ success: true });
+  } catch (err) {
+    console.error("❌ [PRACTICE RESULT ERROR]:", err.message);
+    res.status(500).json({ message: "Internal server error" });
+  }
+};

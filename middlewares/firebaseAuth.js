@@ -1,5 +1,4 @@
 import admin from "../services/firebaseAdmin.js";
-
 const firebaseAuth = async (req, res, next) => {
   try {
     const authHeader = req.headers.authorization;

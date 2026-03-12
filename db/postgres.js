@@ -1,14 +1,26 @@
-import { Pool } from "pg";
-import dotenv from "dotenv";
+import pkg from "pg";
+const { Pool } = pkg;
+import "dotenv/config";
 
-dotenv.config();
+const dbConfig = process.env.DATABASE_URL
+  ? {
+    connectionString: process.env.DATABASE_URL,
+    ssl: { rejectUnauthorized: false }
+  }
+  : {
+    host: process.env.DB_HOST,
+    port: process.env.DB_PORT,
+    database: process.env.DB_NAME,
+    user: process.env.DB_USER,
+    password: process.env.DB_PASSWORD,
+    ssl: false // Local postgres usually doesn't need SSL
+  };
 
-const pool = new Pool({
-  user: process.env.DB_USER,
-  host: process.env.DB_HOST,
-  database: process.env.DB_NAME,
-  password: process.env.DB_PASSWORD,
-  port: process.env.DB_PORT,
+const pool = new Pool(dbConfig);
+
+// Test connection and handle SSL fallback
+pool.on('error', (err) => {
+  console.error('Unexpected error on idle client', err);
 });
 
 export default pool;

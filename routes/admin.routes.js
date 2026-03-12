@@ -8,7 +8,14 @@ import {
   approveUser,
   getPendingUsers,
   getPendingCourses,
-  updateUserStatus
+  updateUserStatus,
+  debugUserGroups,
+  diagnosticDatabaseSchema,
+  bulkAssignStudentsToGroup,
+  getNotificationsForUser,
+  getAllViolations,
+  getViolationsSummary,
+  getDetailedViolationsReport
 } from "../controllers/admin.controller.js";
 import { getAllUsers } from "../controllers/user.controller.js";
 import firebaseAuth from "../middlewares/firebaseAuth.js";
@@ -27,7 +34,7 @@ router.get(
 
 router.get(
   "/students",
-  firebaseAuth, 
+  firebaseAuth,
   attachUser,
   roleGuard("admin"),
   getAllStudents
@@ -47,6 +54,14 @@ router.get(
   attachUser,
   roleGuard("admin"),
   getCoursesByStatus
+);
+
+router.get(
+  "/notifications/:userId",
+  firebaseAuth,
+  attachUser,
+  roleGuard("admin"),
+  getNotificationsForUser
 );
 
 router.get(
@@ -95,6 +110,57 @@ router.get(
   attachUser,
   roleGuard("admin"),
   getAllUsers
+);
+
+// 🔍 DEBUG ENDPOINT: Check group assignments for a user
+router.get(
+  "/debug/user/:userId/groups",
+  firebaseAuth,
+  attachUser,
+  roleGuard("admin"),
+  debugUserGroups
+);
+
+// 🔍 DATABASE DIAGNOSTIC: Check database schema and structure
+router.get(
+  "/debug/database-schema",
+  firebaseAuth,
+  attachUser,
+  roleGuard("admin"),
+  diagnosticDatabaseSchema
+);
+
+// ✅ HELPER: Bulk assign all active students to a group
+router.post(
+  "/bulk-assign-group/:groupId",
+  firebaseAuth,
+  attachUser,
+  roleGuard("admin"),
+  bulkAssignStudentsToGroup
+);
+
+router.get(
+  "/violations/summary",
+  firebaseAuth,
+  attachUser,
+  roleGuard("admin"),
+  getViolationsSummary
+);
+
+router.get(
+  "/violations",
+  firebaseAuth,
+  attachUser,
+  roleGuard("admin"),
+  getAllViolations
+);
+
+router.get(
+  "/violations/report",
+  firebaseAuth,
+  attachUser,
+  roleGuard("admin"),
+  getDetailedViolationsReport
 );
 
 export default router;

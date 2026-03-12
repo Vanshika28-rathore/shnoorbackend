@@ -1,5 +1,4 @@
 import pool from "../db/postgres.js";
-
 const attachUser = async (req, res, next) => {
   try {
     if (!req.firebase || !req.firebase.uid) {
@@ -49,5 +48,4 @@ const attachUser = async (req, res, next) => {
     });
   }
 };
-
 export default attachUser;

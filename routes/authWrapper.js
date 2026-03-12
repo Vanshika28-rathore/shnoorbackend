@@ -1,7 +1,7 @@
 import express from "express";
 import firebaseAuth from "../middlewares/firebaseAuth.js";
 import attachUser from "../middlewares/attachUser.js";
-import auth from "../controllers/auth.controller.js";
+import * as auth from "../controllers/auth.controller.js";
 
 const router = express.Router();
 

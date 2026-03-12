@@ -30,7 +30,7 @@ const generatePDF = (exam_name, score, user_id, percentage = null, student_name 
 
       // Ensure certificates folder exists
       const dir = path.join(process.cwd(), "certificates");
-      console.log("SAVING PDF TO:",dir);  //now
+      console.log("SAVING PDF TO:", dir);  //now
       if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
 
       const timestamp = Date.now();
@@ -39,8 +39,8 @@ const generatePDF = (exam_name, score, user_id, percentage = null, student_name 
 
       const doc = new PDFDocument({ size: "A4", margins: { top: 72, bottom: 72, left: 72, right: 72 } });
 
-      //const stream = fs.createWriteStream(filePath);  nnnnn 
-      //doc.pipe(stream);
+      const stream = fs.createWriteStream(filePath);
+      doc.pipe(stream);
 
       // PDF content
       /*doc.fontSize(28).text("Certificate of Completion", { align: "center" });
@@ -54,9 +54,6 @@ const generatePDF = (exam_name, score, user_id, percentage = null, student_name 
       doc.fontSize(18).text(`Marks Obtained: ${numericScore}`, { align: "center" });
       doc.moveDown(3);
       doc.fontSize(12).text(`Date: ${new Date().toLocaleDateString()}`, { align: "center" });*/
-      
-
-  
 
 
 
@@ -64,19 +61,22 @@ const generatePDF = (exam_name, score, user_id, percentage = null, student_name 
 
 
 
-      
 
-      
-      
-    // BORDER  main
-      
+
+
+
+
+
+
+      // BORDER  main
+
       doc
         .lineWidth(3)
         .strokeColor("#b28a2e")
         .rect(30, 30, doc.page.width - 60, doc.page.height - 60)
         .stroke();
-        // TITLE
-    
+      // TITLE
+
       doc.moveDown(3);
       doc.font("Times-Bold");
       doc.fontSize(34);
@@ -86,9 +86,9 @@ const generatePDF = (exam_name, score, user_id, percentage = null, student_name 
 
       doc.moveDown(2);
 
-      
+
       // BODY TEXT
-      
+
       doc.font("Times-Roman");
       doc.fontSize(24);  //18
       doc.text("This is proudly presented to", {
@@ -98,7 +98,7 @@ const generatePDF = (exam_name, score, user_id, percentage = null, student_name 
 
       doc.font("Times-Bold");
       doc.fontSize(26);
-      doc.text(`${student_name || `Student ID : ${user_id}`}`, {     
+      doc.text(`${student_name || `Student ID : ${user_id}`}`, {
         align: "center",
         underline: true,
       });
@@ -127,7 +127,7 @@ const generatePDF = (exam_name, score, user_id, percentage = null, student_name 
         });
       }
       // FOOTER
-      
+
       doc.moveDown(4);
 
       doc.fontSize(12);
@@ -135,10 +135,10 @@ const generatePDF = (exam_name, score, user_id, percentage = null, student_name 
 
       doc.text("Authorized Signature", 400, 720);
       // Signature line
-      doc.moveTo(380, 710).lineTo(540, 710).stroke();  
+      doc.moveTo(380, 710).lineTo(540, 710).stroke();
       doc.end();
-        
-     
+
+
       stream.on("finish", () => {
         console.log(`PDF successfully created → ${filePath}`);
         resolve({ generated: true, filePath });

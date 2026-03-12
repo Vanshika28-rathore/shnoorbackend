@@ -75,10 +75,12 @@ router.get("/:user_id", async (req, res) => {
        WHERE score IS NULL OR score = 0`
     );
 
+    // Support lookup by backend user_id (string) or by firebase_uid so frontend works
+    // whether user logged in with backend (user_id) or without (firebase_uid in localStorage)
     const result = await pool.query(
       `SELECT * FROM certificates 
        WHERE user_id::text = $1 
-       OR user_id = (SELECT firebase_uid FROM users WHERE user_id::text = $1)`,
+       OR user_id = (SELECT user_id FROM users WHERE firebase_uid = $1)`,
       [user_id]
     );
 

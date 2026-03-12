@@ -80,9 +80,11 @@ export const login = async (req, res) => {
     }
 
     const user = result.rows[0];
+    console.log(`[AUTH] Login Attempt: ${firebaseUid} | Email: ${req.firebase.email} | Resolved Role: ${user.role} | Status: ${user.status}`);
 
     // 🚫 Block pending users
     if (user.status === "pending") {
+      console.warn(`[AUTH] Login Blocked: User is pending approval (${req.firebase.email})`);
       return res.status(403).json({
         message: "Your account is pending admin approval",
       });
@@ -90,15 +92,26 @@ export const login = async (req, res) => {
 
     // 🚫 Block inactive / blocked users
     if (user.status !== "active") {
+      console.warn(`[AUTH] Login Blocked: User is not active (${req.firebase.email})`);
       return res.status(403).json({
         message: "Your account is blocked. Contact admin.",
       });
     }
 
     // ✅ Login allowed
+    console.log(`[AUTH] Login Success: ${req.firebase.email} (${user.role})`);
+    await pool.query(
+      `UPDATE users SET last_login = NOW() WHERE user_id = $1`,
+      [user.user_id],
+    );
+
     return res.status(200).json({
       message: "Login successful",
-      user,
+      user: {
+        id: user.user_id,
+        role: user.role,
+        status: user.status
+      },
     });
   } catch (error) {
     console.error("authController login error:", error);
@@ -109,9 +122,9 @@ export const login = async (req, res) => {
 };
 
 
-/* 
+/* =========================
    LOGOUT CONTROLLER
-*/
+========================= */
 export const logout = async (req, res) => {
   // Firebase logout is handled on frontend
   res.status(200).json({
@@ -133,5 +146,3 @@ export const getMe = async (req, res) => {
     res.status(500).json({ message: "Failed to fetch user" });
   }
 };
-
-export default { register, login, logout, getMe };

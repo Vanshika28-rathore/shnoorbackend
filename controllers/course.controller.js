@@ -1,35 +1,47 @@
 import pool from "../db/postgres.js";
 
 export const addCourse = async (req, res) => {
-  const {
+  const values = [
+    instructor_id,
     title,
     description,
     category,
-    thumbnail_url,
-    difficulty,
-    status,
-    validity_value,
-    validity_unit,
-  } = req.body;
+    thumbnail_url || null,
+    difficulty || null,
+    status || "draft",
+    validity_value || null,
+    validity_unit || null,
+    expiresAt,
+    schedule_start_at || null,
+    price_type || "free",
+    price_type === "paid" ? price_amount : null,
+    prereq_description || null,
+    prereq_video_urls || [], // ✅ FIXED
+    prereq_pdf_url || null,
+  ];
 
   const instructor_id = req.user.id;
 
   try {
+    // ✅ CALCULATE expires_at IN JS (no Postgres interval issues)
     let expiresAt = null;
 
     if (validity_value && validity_unit) {
+      const now = new Date();
+
       if (validity_unit === "days") {
-        expiresAt = `NOW() + INTERVAL '${validity_value} days'`;
+        now.setDate(now.getDate() + Number(validity_value));
       } else if (validity_unit === "months") {
-        expiresAt = `NOW() + INTERVAL '${validity_value} months'`;
+        now.setMonth(now.getMonth() + Number(validity_value));
       } else if (validity_unit === "years") {
-        expiresAt = `NOW() + INTERVAL '${validity_value} years'`;
+        now.setFullYear(now.getFullYear() + Number(validity_value));
       }
+
+      expiresAt = now;
     }
 
     const query = `
-      INSERT INTO courses
-      (
+      INSERT INTO courses (
         instructor_id,
         title,
         description,
@@ -39,32 +51,43 @@ export const addCourse = async (req, res) => {
         status,
         validity_value,
         validity_unit,
-        expires_at
+        expires_at,
+        schedule_start_at,
+        price_type,
+        price_amount,
+        prereq_description,
+        prereq_video_urls,
+        prereq_pdf_url
       )
-      VALUES
-      (
-        $1, $2, $3, $4, $5, $6, $7, $8, $9,
-        ${expiresAt ? expiresAt : "NULL"}
+      VALUES (
+        $1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16
       )
       RETURNING *
     `;
 
     const values = [
-      instructor_id,
-      title,
-      description,
-      category,
-      thumbnail_url || null,
-      difficulty || null,
-      status === "pending" ? "pending" : "draft",
-      validity_value || null,
-      validity_unit || null,
+      instructor_id, // $1
+      title, // $2
+      description, // $3
+      category, // $4
+      thumbnail_url || null, // $5
+      difficulty || null, // $6
+      status === "pending" ? "pending" : "draft", // $7
+      validity_value || null, // $8
+      validity_unit || null, // $9
+      expiresAt, // $10 ✅ SIMPLE TIMESTAMP
+      schedule_start_at || null, // $11
+      price_type, // $12
+      price_type === "paid" ? price_amount : null, // $13
+      prereq_description || null,
+      prereq_video_urls ? JSON.stringify(prereq_video_urls) : "[]",
+      prereq_pdf_url || null,
     ];
 
     const result = await pool.query(query, values);
 
     res.status(201).json({
-      message: "Course created with validity",
+      message: "Course created successfully",
       course: result.rows[0],
     });
   } catch (error) {
@@ -283,6 +306,9 @@ export const getCourseById = async (req, res) => {
         c.category,
         c.difficulty AS level,        -- 👈 FIX LEVEL
         c.created_at AS updatedAt, 
+         c.prereq_description,
+        c.prereq_video_urls,
+        c.prereq_pdf_url,
 
         json_build_object(            -- 👈 FIX INSTRUCTOR
           'name', u.full_name,
@@ -320,11 +346,16 @@ export const exploreCourses = async (req, res) => {
         c.title,
         c.description,
         c.category,
-        c.difficulty AS level,
+        c.difficulty,
+        c.price_type,
+        c.price_amount,
+        c.schedule_start_at,
+        c.thumbnail_url,
         u.full_name AS instructorName
       FROM courses c
       LEFT JOIN users u ON u.user_id = c.instructor_id
-      WHERE c.courses_id NOT IN (
+      WHERE c.status = 'approved'
+      AND c.courses_id NOT IN (
         SELECT course_id
         FROM student_courses
         WHERE student_id = $1
